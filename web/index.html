@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ImgDupGuard · 本地科研图片查重</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232563eb%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2715%27 font-family=%27Arial%27 font-weight=%27bold%27 fill=%27white%27 text-anchor=%27middle%27%3EIG%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">IG</div>
+    <div>
+      <h1>ImgDupGuard</h1>
+      <p>本地科研图片查重 · 图片不出本机</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="badge-offline" title="所有计算都在本机完成">离线运行</span>
+    <button class="ghost" id="btnLibrary">图库</button>
+    <button class="ghost" id="btnHelp">说明</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="side">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>1 · 添加图片</h2>
+        <button class="link" id="btnClear">清空</button>
+      </div>
+      <div id="drop" class="drop">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+        <strong>拖拽图片到这里</strong>
+        <span>或 <em>点击选择</em> · PNG / JPG / TIF / BMP / WEBP</span>
+        <input type="file" id="file" multiple accept=".png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,.gif" hidden>
+      </div>
+      <div id="list" class="thumbs empty-hint">还没有图片</div>
+      <div class="count-row"><span id="count">0 张</span><span id="hintSmall"></span></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>2 · 分析设置</h2></div>
+
+      <label class="field">
+        <span>相似度阈值 <b id="thVal">70%</b></span>
+        <input type="range" id="th" min="45" max="95" value="70" step="1">
+        <small>越低越灵敏，误报也越多；建议 65–75</small>
+      </label>
+
+      <label class="switch">
+        <input type="checkbox" id="optFlip" checked>
+        <span class="track"></span>
+        <span class="text">翻转检测<small>水平/垂直镜像复用，耗时约 2–3 倍</small></span>
+      </label>
+
+      <label class="switch">
+        <input type="checkbox" id="optMask" checked>
+        <span class="track"></span>
+        <span class="text">比例尺 / 坐标轴抑制<small>减少相同比例尺造成的假阳性</small></span>
+      </label>
+
+      <label class="switch">
+        <input type="checkbox" id="optRecovery" checked>
+        <span class="track"></span>
+        <span class="text">小图去掩膜回退<small>小图上掩膜吃掉太多内容时自动重试</small></span>
+      </label>
+
+      <label class="switch">
+        <input type="checkbox" id="optFast" checked>
+        <span class="track"></span>
+        <span class="text">快速模式<small>长边 1200px；关闭后 2600px 更准更慢</small></span>
+      </label>
+
+      <div class="field">
+        <span>与图库比对 <b id="libSelCount">未选择</b></span>
+        <div id="libChips" class="chips"></div>
+        <small>可同时选多个图库；图库内图片之间不互相比对</small>
+      </div>
+
+      <button class="primary" id="btnRun" disabled>开始查重</button>
+      <button class="ghost danger-btn" id="btnCancel" hidden>取消分析</button>
+      <div class="progress" id="prog" hidden>
+        <div class="bar"><i id="bar"></i></div>
+        <span id="progMsg">准备中…</span>
+      </div>
+    </section>
+  </aside>
+
+  <section class="content">
+    <div class="res-head">
+      <h2>查重结果</h2>
+      <div class="res-tools" id="tools" hidden>
+        <span id="summary"></span>
+        <label class="mini-check" title="导出时附带未判为重复的图对清单">
+          <input type="checkbox" id="optNeg" checked>含无重叠清单
+        </label>
+        <select id="pdfStyle" class="mini-select" title="PDF 报告样式">
+          <option value="consure">对照版（封面+逐对两页图）</option>
+          <option value="full">详细版（汇总表+掩膜）</option>
+        </select>
+        <button class="ghost sm" data-export="pdf">PDF 报告</button>
+        <button class="ghost sm" data-export="html">HTML</button>
+        <button class="ghost sm" data-export="csv">CSV</button>
+      </div>
+    </div>
+    <div id="results" class="results">
+      <div class="empty">
+        <div class="empty-ico">🔍</div>
+        <h3>结果会显示在这里</h3>
+        <p>上传 ≥2 张图片后点击「开始查重」。所有比对在本机完成，不上传服务器。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 对比详情 -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h3 id="mTitle">对比详情</h3>
+        <p id="mSub"></p>
+      </div>
+      <button class="icon" id="mClose">✕</button>
+    </div>
+    <div class="tabs" id="mTabs">
+      <button class="tab active" data-tab="match">特征匹配</button>
+      <button class="tab" data-tab="dst">重叠区 B</button>
+      <button class="tab" data-tab="src">重叠区 A</button>
+      <button class="tab" data-tab="diff">差异热图</button>
+      <button class="tab" data-tab="checker">棋盘对照</button>
+    </div>
+    <div class="viewer"><img id="mImg" alt=""></div>
+    <div class="metrics" id="mMetrics"></div>
+  </div>
+</div>
+
+<!-- 单图预览（原图 / 掩膜） -->
+<div class="modal" id="imgModal" hidden>
+  <div class="modal-box narrow">
+    <div class="modal-head">
+      <div><h3 id="ivTitle">图片</h3><p id="ivSub"></p></div>
+      <button class="icon" id="ivClose">✕</button>
+    </div>
+    <div class="tabs" id="ivTabs">
+      <button class="tab active" data-iv="orig">原图</button>
+      <button class="tab" data-iv="mask">掩膜调试图</button>
+    </div>
+    <div class="viewer"><img id="ivImg" alt=""></div>
+    <p class="hint">掩膜调试图里，红色是被排除、不参与特征提取的区域（比例尺、坐标轴、平坦背景）。
+      如果关键内容被误掩，可关闭「比例尺/坐标轴抑制」后复检。</p>
+  </div>
+</div>
+
+<!-- 图库管理 -->
+<div class="modal" id="libModal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <div><h3>图库管理</h3><p>把对照图、历史图分库保存，之后每次查重可指定与哪些库比对</p></div>
+      <button class="icon" id="libClose">✕</button>
+    </div>
+    <div class="lib-layout">
+      <div class="lib-side">
+        <div class="lib-create">
+          <input id="libName" placeholder="新图库名称">
+          <button class="ghost sm" id="libCreate">新建</button>
+        </div>
+        <div id="libList" class="lib-list"></div>
+      </div>
+      <div class="lib-main">
+        <div class="lib-actions">
+          <button class="ghost sm" id="libAdd">把当前图片加入此库</button>
+          <button class="ghost sm danger" id="libDel">删除该库</button>
+          <span id="libTip"></span>
+        </div>
+        <div class="lib-grid" id="libGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 说明 -->
+<div class="modal" id="helpModal" hidden>
+  <div class="modal-box narrow prose">
+    <div class="modal-head">
+      <div><h3>怎么看这个结果</h3></div>
+      <button class="icon" id="helpClose">✕</button>
+    </div>
+    <p><b>相似度</b>由「有效内点数」与「重叠面积占比」共同决定：内点越多、重叠越大，分数越高。</p>
+    <ul>
+      <li><b>内点</b>：经 RANSAC 几何一致性校验后仍成立的匹配点数量。</li>
+      <li><b>有效内点</b>：按空间半径聚类后的数量，防止同一条边被重复计数。</li>
+      <li><b>重叠</b>：两张图共同覆盖的区域占较小那张图的比例。</li>
+      <li><b>变换</b>：无 / 水平翻转 / 垂直翻转；旋转角与缩放倍数由单应矩阵反算。</li>
+      <li><b>去掩膜恢复</b>：小图上掩膜吃掉太多内容时，自动去掉掩膜重试并采纳更强的结果。</li>
+    </ul>
+    <p><b>差异热图</b>是叠加对齐后的逐像素差分，<span style="color:#c0392b">亮色区域</span>表示重复区域里被改动过的地方（涂改、拼接、亮度拉伸）。</p>
+    <p class="warn">阳性结果不等于学术不端。不同通道荧光图与其 merge 图、同一视野不同倍数、图例文字复用、相同比例尺，都可能被判为重复，请人工复核。</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

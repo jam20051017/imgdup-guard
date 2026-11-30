@@ -1,0 +1,10 @@
+numpy>=1.26
+opencv-python-headless>=4.9
+pillow>=10.0
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+reportlab>=4.0
+
+# 仅测试需要（tests/smoke_api.py 校验 PDF 页数与中文）
+pypdf>=4.0
