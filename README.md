@@ -4,6 +4,8 @@
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-image%20forensics-5c3ee8.svg?logo=opencv&logoColor=white)](https://opencv.org/)
 
+> **EN:** A local, offline image-duplication checker for manuscript preparation: detects reuse, flipped reuse and partial appropriation, with overlap regions and heat maps.
+
 投稿前的图片自查工具：把一组图（或同一张图的多个版本）两两比对，找出**重复使用、翻转复用、局部挪用**的图片对，
 并给出重叠区域、差异热图和可导出的报告。**全部计算在本机完成，图片不出本机。**
 
