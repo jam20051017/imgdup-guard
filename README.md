@@ -1,5 +1,9 @@
 # ImgDupGuard · 本地科研图片查重
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg?logo=python&logoColor=white)](https://www.python.org/)
+[![OpenCV](https://img.shields.io/badge/OpenCV-image%20forensics-5c3ee8.svg?logo=opencv&logoColor=white)](https://opencv.org/)
+
 投稿前的图片自查工具：把一组图（或同一张图的多个版本）两两比对，找出**重复使用、翻转复用、局部挪用**的图片对，
 并给出重叠区域、差异热图和可导出的报告。**全部计算在本机完成，图片不出本机。**
 
@@ -205,3 +209,12 @@ data/                   上传图、图库、特征缓存、任务产物（可�
 - 单张图内的自重复（同一张图的 A 面板与 C 面板重复）不检测——两两比对的是不同图片。
 - 极度模糊、纯噪声、几乎没有纹理的图会因特征点不足而漏检。
 - 相似度是经验分值，不能当作"抄袭比例"。
+
+
+---
+
+## ⭐ 支持这个项目
+
+如果它帮你省下了时间，欢迎点个 **Star**，也欢迎提 Issue 或 PR —— 这能让更多需要它的人看到。
+
+- License: [MIT](./LICENSE)
