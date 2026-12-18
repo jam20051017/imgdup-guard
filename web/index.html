@@ -3,20 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ImgDupGuard · 本地科研图片查重</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232563eb%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2715%27 font-family=%27Arial%27 font-weight=%27bold%27 fill=%27white%27 text-anchor=%27middle%27%3EIG%3C/text%3E%3C/svg%3E">
+<title>康旭禾生物 · 科研图片查重</title>
+<link rel="icon" type="image/png" href="assets/logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
-    <div class="logo">IG</div>
+    <a class="brand-logo" href="http://www.consurebio.com.cn" target="_blank" rel="noopener" title="访问康旭禾生物官网">
+      <img src="assets/logo.png" alt="康旭禾生物 Consure">
+    </a>
     <div>
-      <h1>ImgDupGuard</h1>
-      <p>本地科研图片查重 · 图片不出本机</p>
+      <h1>康旭禾生物 · 科研图片查重</h1>
+      <p>Consure Biotech · 本地运行，图片不出本机</p>
     </div>
   </div>
   <div class="top-actions">
+    <a class="top-link" href="http://www.consurebio.com.cn" target="_blank" rel="noopener">官网</a>
+    <a class="top-link" href="tel:19379182007">热线 193-7918-2007</a>
+    <button class="ghost" id="btnContact">联系我们</button>
     <span class="badge-offline" title="所有计算都在本机完成">离线运行</span>
     <button class="ghost" id="btnLibrary">图库</button>
     <button class="ghost" id="btnHelp">说明</button>
@@ -34,9 +39,11 @@
         <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6">
           <path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
         </svg>
-        <strong>拖拽图片到这里</strong>
-        <span>或 <em>点击选择</em> · PNG / JPG / TIF / BMP / WEBP</span>
+        <strong>拖拽图片或文件夹到这里</strong>
+        <span>或 <em>点击选择图片</em> · <a href="#" id="pickDir">选择文件夹</a></span>
+        <span class="drop-tip">文件夹会递归读取，自动忽略非图片文件</span>
         <input type="file" id="file" multiple accept=".png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,.gif" hidden>
+        <input type="file" id="fileDir" webkitdirectory multiple hidden>
       </div>
       <div id="list" class="thumbs empty-hint">还没有图片</div>
       <div class="count-row"><span id="count">0 张</span><span id="hintSmall"></span></div>
@@ -117,6 +124,38 @@
   </section>
 </main>
 
+<footer class="site-footer">
+  <div class="foot-main">
+    <div class="foot-brand">
+      <img src="assets/logo.png" alt="康旭禾生物 Consure">
+      <div>
+        <strong>南昌康旭禾生物科技有限公司</strong>
+        <p>康旭禾生物（Consure）自 2019 年创立，专注生命科学实验服务与科研技术服务，为科研工作者提供可靠的实验支持。</p>
+      </div>
+    </div>
+    <div class="foot-col">
+      <h4>联系我们</h4>
+      <p>服务热线：<a href="tel:19379182007">193 7918 2007</a> / <a href="tel:15270338056">152 7033 8056</a></p>
+      <p>技术支持：<a href="tel:19070986328">190 7098 6328</a> / <a href="tel:15870617549">158 7061 7549</a></p>
+      <p>邮箱：<a href="mailto:SALES@CONSUREBIO.COM">SALES@CONSUREBIO.COM</a></p>
+      <p>官网：<a href="http://www.consurebio.com.cn" target="_blank" rel="noopener">www.consurebio.com.cn</a></p>
+    </div>
+    <div class="foot-col">
+      <h4>实验室地址</h4>
+      <p>南昌实验室：江西省南昌市南昌县小蓝 VR 产业基地北楼 1 楼</p>
+      <p>南京实验室：南京市溧水区永阳街道秦淮大道 288 号医药产业园 9 栋</p>
+    </div>
+    <div class="foot-qr" id="footQr" role="button" tabindex="0" title="点击放大二维码">
+      <img src="assets/wechat-qr.png" alt="康旭禾生物微信二维码">
+      <span>微信扫码 · 技术支持</span>
+    </div>
+  </div>
+  <div class="foot-bottom">
+    <span>© 2026 南昌康旭禾生物科技有限公司 · 康旭禾生物（Consure）</span>
+    <span>本工具仅在本地运行，检测图片不会上传至任何服务器</span>
+  </div>
+</footer>
+
 <!-- 对比详情 -->
 <div class="modal" id="modal" hidden>
   <div class="modal-box">
@@ -180,6 +219,32 @@
         <div class="lib-grid" id="libGrid"></div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- 联系我们 -->
+<div class="modal" id="contactModal" hidden>
+  <div class="modal-box narrow contact-box">
+    <div class="modal-head">
+      <div><h3>联系康旭禾生物</h3><p>科研技术服务 · 方案与报价咨询</p></div>
+      <button class="icon" id="contactClose">✕</button>
+    </div>
+    <div class="contact-grid">
+      <div class="contact-qr">
+        <img src="assets/wechat-qr.png" alt="康旭禾生物微信二维码">
+        <b>微信扫码 · 提供技术支持</b>
+        <span>打开微信扫一扫，或截图后在微信中识别</span>
+      </div>
+      <div class="contact-info">
+        <div><em>服务热线</em><p><a href="tel:19379182007">193 7918 2007</a>　<a href="tel:15270338056">152 7033 8056</a></p></div>
+        <div><em>技术支持</em><p><a href="tel:19070986328">190 7098 6328</a>　<a href="tel:15870617549">158 7061 7549</a></p></div>
+        <div><em>官方网站</em><p><a href="http://www.consurebio.com.cn" target="_blank" rel="noopener">www.consurebio.com.cn</a></p></div>
+        <div><em>商务邮箱</em><p><a href="mailto:SALES@CONSUREBIO.COM">SALES@CONSUREBIO.COM</a></p></div>
+        <div><em>南昌实验室</em><p>江西省南昌市南昌县小蓝 VR 产业基地北楼 1 楼</p></div>
+        <div><em>南京实验室</em><p>南京市溧水区永阳街道秦淮大道 288 号医药产业园 9 栋</p></div>
+      </div>
+    </div>
+    <div class="contact-co">南昌康旭禾生物科技有限公司 · 康旭禾生物（Consure）</div>
   </div>
 </div>
 

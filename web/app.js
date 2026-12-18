@@ -11,31 +11,122 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 const flipCn = (v) => ({ none: '无翻转', h: '水平翻转', v: '垂直翻转', hv: '双向翻转' }[v] || v);
 
 /* ------------------------------------------------------------ 上传 */
-const drop = $('#drop'), fileInput = $('#file');
+const drop = $('#drop'), fileInput = $('#file'), dirInput = $('#fileDir');
+const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp', '.webp', '.gif']);
+const extOf = (name) => { const i = name.lastIndexOf('.'); return i >= 0 ? name.slice(i).toLowerCase() : ''; };
+const isJunk = (name) => /^(\.|~\$)/.test(name) || /^(thumbs\.db|desktop\.ini)$/i.test(name);
+const isImageFile = (f) => IMG_EXT.has(extOf(f.name)) && !isJunk(f.name);
 
 drop.addEventListener('click', () => fileInput.click());
+$('#pickDir').addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); dirInput.click(); });
+[fileInput, dirInput].forEach(inp => inp.addEventListener('click', ev => ev.stopPropagation()));
 fileInput.addEventListener('change', () => { upload([...fileInput.files]); fileInput.value = ''; });
-['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', ev => upload([...ev.dataTransfer.files]));
+dirInput.addEventListener('change', () => { upload([...dirInput.files].filter(isImageFile)); dirInput.value = ''; });
+
+// 整页拦截拖放，避免文件/文件夹落在上传区外时浏览器直接打开它
+window.addEventListener('dragenter', ev => ev.preventDefault());
+window.addEventListener('dragover', ev => ev.preventDefault());
+window.addEventListener('drop', ev => ev.preventDefault());
+
+let dragTimer = null;
+['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => {
+  ev.preventDefault(); ev.stopPropagation();
+  drop.classList.add('over');
+  clearTimeout(dragTimer);
+  dragTimer = setTimeout(() => drop.classList.remove('over'), 150);
+}));
+drop.addEventListener('dragleave', ev => { ev.preventDefault(); ev.stopPropagation(); });
+drop.addEventListener('drop', ev => {
+  ev.preventDefault(); ev.stopPropagation();
+  clearTimeout(dragTimer); drop.classList.remove('over');
+  setHint('正在读取…');
+  collectDrop(ev.dataTransfer).then(({ files, skipped, failed }) => {
+    const imgs = files.filter(isImageFile);
+    const ignored = files.length - imgs.length + skipped;
+    if (!imgs.length) {
+      setHint(files.length || skipped ? '没有找到支持的图片文件' : '没有读取到文件，请重试');
+      return;
+    }
+    upload(imgs, { ignored, failed });
+  }).catch(e => setHint('读取失败：' + e.message));
+});
 document.addEventListener('paste', ev => {
   const fs = [...(ev.clipboardData?.items || [])].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile());
   if (fs.length) upload(fs);
 });
 
-async function upload(files) {
+// 从拖放数据里递归收集文件（支持整个文件夹）
+function collectDrop(dt) {
+  if (!dt) return Promise.resolve({ files: [], skipped: 0, failed: 0 });
+  const items = dt.items ? [...dt.items] : [];
+  const entries = [];
+  if (items.length && typeof items[0].webkitGetAsEntry === 'function') {
+    // 必须在 drop 事件同步阶段取 entry，事件结束后 DataTransfer 会失效
+    for (const it of items) {
+      if (it.kind !== 'file') continue;
+      const en = it.webkitGetAsEntry();
+      if (en) entries.push(en);
+    }
+  }
+  if (!entries.length) return Promise.resolve({ files: [...dt.files], skipped: 0, failed: 0 });
+
+  const files = [];
+  let skipped = 0, failed = 0;
+  const step = async (en) => {
+    if (en.isFile) {
+      try {
+        files.push(await new Promise((res, rej) => en.file(res, rej)));
+      } catch (e) { failed++; }
+    } else if (en.isDirectory) {
+      const reader = en.createReader();
+      while (true) {
+        let batch;
+        try {
+          batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+        } catch (e) { failed++; break; }
+        if (!batch.length) break; // Chrome 每次最多返回 100 条，需要循环读到空
+        await Promise.all(batch.map(step));
+      }
+    } else skipped++;
+  };
+  return (async () => {
+    for (const en of entries) await step(en);
+    return { files, skipped, failed };
+  })();
+}
+
+async function upload(files, opts = {}) {
   if (!files.length) return;
-  setHint('上传中…');
-  const fd = new FormData();
-  files.forEach(f => fd.append('files', f));
-  fd.append('fast', $('#optFast').checked ? 'true' : 'false');
-  try {
-    const r = await fetch('/api/upload', { method: 'POST', body: fd });
-    const d = await r.json();
-    state.items.push(...d.items);
-    renderItems();
-    setHint(d.errors?.length ? d.errors.join('；') : '');
-  } catch (e) { setHint('上传失败：' + e.message); }
+  const { ignored = 0, failed = 0 } = opts;
+  const total = files.length;
+  const BATCH = 8;
+  let ok = 0;
+  const errors = [];
+  for (let i = 0; i < total; i += BATCH) {
+    const chunk = files.slice(i, i + BATCH);
+    setHint(total > BATCH ? `上传中 ${Math.min(i + chunk.length, total)}/${total}…` : '上传中…');
+    const fd = new FormData();
+    chunk.forEach(f => fd.append('files', f));
+    fd.append('fast', $('#optFast').checked ? 'true' : 'false');
+    try {
+      const r = await fetch('/api/upload', { method: 'POST', body: fd });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      state.items.push(...d.items);
+      ok += d.items.length;
+      if (d.errors?.length) errors.push(...d.errors);
+      renderItems();
+    } catch (e) {
+      errors.push(`上传失败：${e.message}（已传 ${ok}/${total}）`);
+      break;
+    }
+  }
+  const notes = [];
+  if (ignored > 0) notes.push(`已忽略 ${ignored} 个非图片文件`);
+  if (failed > 0) notes.push(`${failed} 个文件无法读取`);
+  if (errors.length) notes.push(errors.slice(0, 3).join('；') + (errors.length > 3 ? ` 等 ${errors.length} 条` : ''));
+  if (!notes.length && ok) notes.push(`已添加 ${ok} 张`);
+  setHint(notes.join(' · '));
 }
 
 function setHint(t) { $('#hintSmall').textContent = t; }
@@ -418,6 +509,17 @@ $('#helpModal').onclick = e => { if (e.target.id === 'helpModal') $('#helpModal'
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => m.hidden = true);
 });
+
+/* ------------------------------------------------------------ 联系我们 */
+const contactModal = $('#contactModal');
+const openContact = () => { contactModal.hidden = false; };
+$('#btnContact').onclick = openContact;
+$('#footQr').onclick = openContact;
+$('#footQr').onkeydown = e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openContact(); }
+};
+$('#contactClose').onclick = () => { contactModal.hidden = true; };
+contactModal.onclick = e => { if (e.target.id === 'contactModal') contactModal.hidden = true; };
 
 /* ------------------------------------------------------------ 恢复 */
 async function loadItems() {
